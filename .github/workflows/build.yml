@@ -29,7 +29,6 @@ jobs:
         with:
           flutter-version: '3.29.3'
           channel: stable
-          cache: true
 
       - name: Create Android Project
         run: |
@@ -37,10 +36,38 @@ jobs:
           cp pubspec.yaml app/pubspec.yaml
           cp -r lib app/lib
 
-      - name: Set Minimum Android SDK
+      - name: Fix Minimum Android SDK
         run: |
-          sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 22/' app/android/app/build.gradle
-          grep -n "minSdkVersion" app/android/app/build.gradle
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          folder = Path("app/android/app")
+          files = list(folder.glob("build.gradle*"))
+          if not files:
+              raise SystemExit("Android Gradle file not found")
+
+          fixed = False
+          for file in files:
+              text = file.read_text()
+              text2 = re.sub(
+                  r'(?m)^(\s*)minSdk\s*=\s*flutter\.minSdkVersion',
+                  r'\1minSdk = 22',
+                  text
+              )
+              text2 = re.sub(
+                  r'(?m)^(\s*)minSdkVersion\s+flutter\.minSdkVersion',
+                  r'\1minSdkVersion 22',
+                  text2
+              )
+              if text2 != text:
+                  file.write_text(text2)
+                  fixed = True
+
+          if not fixed:
+              raise SystemExit("Could not update minimum SDK")
+          print("Minimum Android SDK set to 22")
+          PY
 
       - name: Install Packages
         working-directory: app
