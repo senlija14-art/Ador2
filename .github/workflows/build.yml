@@ -15,14 +15,24 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.29.3'
           channel: stable
+          cache: true
+
+      - name: Check Flutter
+        run: flutter doctor -v
 
       - name: Create Android Project
         run: |
@@ -36,10 +46,12 @@ jobs:
 
       - name: Build APK
         working-directory: app
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Ador-2-APK
           path: app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
