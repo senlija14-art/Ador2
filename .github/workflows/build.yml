@@ -36,37 +36,64 @@ jobs:
           cp pubspec.yaml app/pubspec.yaml
           cp -r lib app/lib
 
-      - name: Fix Minimum Android SDK
+      - name: Fix Android SDK and Kotlin
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
 
-          folder = Path("app/android/app")
-          files = list(folder.glob("build.gradle*"))
-          if not files:
-              raise SystemExit("Android Gradle file not found")
+          folder = Path("app/android")
+          changed = False
 
-          fixed = False
-          for file in files:
-              text = file.read_text()
-              text2 = re.sub(
+          for file in folder.rglob("*"):
+              if file.name not in (
+                  "settings.gradle",
+                  "settings.gradle.kts",
+                  "build.gradle",
+                  "build.gradle.kts"
+              ):
+                  continue
+
+              content = file.read_text()
+
+              updated = re.sub(
+                  r'(id\s*\(?\s*["\']org\.jetbrains\.kotlin\.android["\']\s*\)?\s*version\s*["\'])[^"\']+(["\'])',
+                  r'\g<1>2.2.0\g<2>',
+                  content
+              )
+
+              updated = re.sub(
+                  r'(ext\.kotlin_version\s*=\s*["\'])[^"\']+(["\'])',
+                  r'\g<1>2.2.0\g<2>',
+                  updated
+              )
+
+              updated = re.sub(
+                  r'(kotlin_version\s*=\s*["\'])[^"\']+(["\'])',
+                  r'\g<1>2.2.0\g<2>',
+                  updated
+              )
+
+              updated = re.sub(
                   r'(?m)^(\s*)minSdk\s*=\s*flutter\.minSdkVersion',
                   r'\1minSdk = 22',
-                  text
+                  updated
               )
-              text2 = re.sub(
+
+              updated = re.sub(
                   r'(?m)^(\s*)minSdkVersion\s+flutter\.minSdkVersion',
                   r'\1minSdkVersion 22',
-                  text2
+                  updated
               )
-              if text2 != text:
-                  file.write_text(text2)
-                  fixed = True
 
-          if not fixed:
-              raise SystemExit("Could not update minimum SDK")
-          print("Minimum Android SDK set to 22")
+              if updated != content:
+                  file.write_text(updated)
+                  changed = True
+
+          if not changed:
+              raise SystemExit("Android Gradle files were not updated")
+
+          print("Android SDK and Kotlin configuration updated")
           PY
 
       - name: Install Packages
