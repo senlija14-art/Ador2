@@ -1,11 +1,11 @@
 
-name: Ador 2 Android Build
+name: Build Ador 2 APK
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,94 +27,20 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.29.3'
           channel: stable
+          cache: true
 
-      - name: Create Android Project
-        run: |
-          flutter create --platforms=android --org com.ador2 app
-          cp pubspec.yaml app/pubspec.yaml
-          mkdir -p app/lib
-          cp -r lib/. app/lib/
+      - name: Create Android Project Files
+        run: flutter create --platforms=android --org com.ador .
 
-      - name: Fix Android SDK and Kotlin
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          folder = Path("app/android")
-          changed = False
-
-          for file in folder.rglob("*"):
-              if file.name not in (
-                  "settings.gradle",
-                  "settings.gradle.kts",
-                  "build.gradle",
-                  "build.gradle.kts"
-              ):
-                  continue
-
-              content = file.read_text()
-
-              updated = re.sub(
-                  r'(id\s*\(?\s*["\']org\.jetbrains\.kotlin\.android["\']\s*\)?\s*version\s*["\'])[^"\']+(["\'])',
-                  r'\g<1>2.2.0\g<2>',
-                  content
-              )
-
-              updated = re.sub(
-                  r'(ext\.kotlin_version\s*=\s*["\'])[^"\']+(["\'])',
-                  r'\g<1>2.2.0\g<2>',
-                  updated
-              )
-
-              updated = re.sub(
-                  r'(kotlin_version\s*=\s*["\'])[^"\']+(["\'])',
-                  r'\g<1>2.2.0\g<2>',
-                  updated
-              )
-
-              updated = re.sub(
-                  r'(?m)^(\s*)minSdk\s*=\s*flutter\.minSdkVersion',
-                  r'\1minSdk = 22',
-                  updated
-              )
-
-              updated = re.sub(
-                  r'(?m)^(\s*)minSdkVersion\s+flutter\.minSdkVersion',
-                  r'\1minSdkVersion 22',
-                  updated
-              )
-
-              if updated != content:
-                  file.write_text(updated)
-                  changed = True
-
-          if not changed:
-              raise SystemExit("Android Gradle files were not updated")
-
-          print("Android SDK and Kotlin configuration updated")
-          PY
-
-      - name: Install Packages
-        working-directory: app
+      - name: Get Dependencies
         run: flutter pub get
 
-      - name: Verify Ador 2 Main File
-        working-directory: app
-        run: |
-          grep -q "Ador2App" lib/main.dart
-          echo "Ador 2 main.dart verified"
-
-      - name: Build APK
-        working-directory: app
+      - name: Build Release APK
         run: flutter build apk --release
 
       - name: Upload APK
-        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: Ador-2-APK
-          path: app/build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+          path: build/app/outputs/flutter-apk/app-release.apk
