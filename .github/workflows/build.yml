@@ -34,7 +34,8 @@ jobs:
         run: |
           flutter create --platforms=android --org com.ador2 app
           cp pubspec.yaml app/pubspec.yaml
-          cp -r lib app/lib
+          mkdir -p app/lib
+          cp -r lib/. app/lib/
 
       - name: Fix Android SDK and Kotlin
         run: |
@@ -99,6 +100,12 @@ jobs:
       - name: Install Packages
         working-directory: app
         run: flutter pub get
+
+      - name: Verify Ador 2 Main File
+        working-directory: app
+        run: |
+          grep -q "Ador2App" lib/main.dart
+          echo "Ador 2 main.dart verified"
 
       - name: Build APK
         working-directory: app
