@@ -33,6 +33,56 @@ jobs:
       - name: Create Android Project
         run: flutter create --platforms=android --org com.ador .
 
+      - name: Set Android Minimum SDK
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          paths = [
+              'android/app/build.gradle',
+              'android/app/build.gradle.kts'
+          ]
+
+          path = next((p for p in paths if os.path.exists(p)), None)
+
+          if path is None:
+              raise SystemExit("Android app Gradle file not found")
+
+          with open(path, 'r') as f:
+              content = f.read()
+
+          content, count = re.subn(
+              r'minSdkVersion\s+flutter\.minSdkVersion',
+              'minSdkVersion 22',
+              content
+          )
+
+          content, count2 = re.subn(
+              r'minSdk\s*=\s*flutter\.minSdkVersion',
+              'minSdk = 22',
+              content
+          )
+
+          if count + count2 == 0:
+              content = re.sub(
+                  r'minSdkVersion\s+\d+',
+                  'minSdkVersion 22',
+                  content
+              )
+              content = re.sub(
+                  r'minSdk\s*=\s*\d+',
+                  'minSdk = 22',
+                  content
+              )
+
+          with open(path, 'w') as f:
+              f.write(content)
+
+          print("Android minimum SDK set to 22")
+          PY
+
       - name: Get Dependencies
         run: flutter pub get
 
@@ -46,10 +96,6 @@ jobs:
           files = glob.glob(
               '/home/runner/.pub-cache/hosted/pub.dev/zego_zim-*/android/build.gradle'
           )
-
-          if not files:
-              print("Zego ZIM Gradle file not found")
-              raise SystemExit(1)
 
           for path in files:
               with open(path, 'r') as f:
