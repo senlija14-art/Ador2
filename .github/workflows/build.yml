@@ -33,54 +33,60 @@ jobs:
       - name: Create Android Project
         run: flutter create --platforms=android --org com.ador .
 
-      - name: Set Android Minimum SDK
+      - name: Fix Android Configuration
         shell: bash
         run: |
           python3 - <<'PY'
           import os
           import re
 
-          paths = [
-              'android/app/build.gradle',
-              'android/app/build.gradle.kts'
-          ]
+          settings = 'android/settings.gradle'
 
-          path = next((p for p in paths if os.path.exists(p)), None)
-
-          if path is None:
-              raise SystemExit("Android app Gradle file not found")
-
-          with open(path, 'r') as f:
+          with open(settings, 'r') as f:
               content = f.read()
 
           content, count = re.subn(
-              r'minSdkVersion\s+flutter\.minSdkVersion',
-              'minSdkVersion 22',
+              r'id\s+["\']org\.jetbrains\.kotlin\.android["\']\s+version\s+["\'][^"\']+["\']',
+              'id "org.jetbrains.kotlin.android" version "2.2.0"',
               content
           )
 
-          content, count2 = re.subn(
-              r'minSdk\s*=\s*flutter\.minSdkVersion',
-              'minSdk = 22',
-              content
-          )
+          if count == 0:
+              raise SystemExit("Kotlin plugin declaration not found")
 
-          if count + count2 == 0:
-              content = re.sub(
-                  r'minSdkVersion\s+\d+',
-                  'minSdkVersion 22',
-                  content
-              )
-              content = re.sub(
-                  r'minSdk\s*=\s*\d+',
-                  'minSdk = 22',
-                  content
-              )
-
-          with open(path, 'w') as f:
+          with open(settings, 'w') as f:
               f.write(content)
 
-          print("Android minimum SDK set to 22")
+          gradle = 'android/build.gradle'
+
+          if os.path.exists(gradle):
+              with open(gradle, 'r') as f:
+                  content = f.read()
+
+              content = re.sub(
+                  r"ext\.kotlin_version\s*=\s*['\"][^'\"]+['\"]",
+                  "ext.kotlin_version = '2.2.0'",
+                  content
+              )
+
+              with open(gradle, 'w') as f:
+                  f.write(content)
+
+          app = 'android/app/build.gradle'
+
+          if os.path.exists(app):
+              with open(app, 'r') as f:
+                  content = f.read()
+
+              content = content.replace(
+                  'minSdkVersion flutter.minSdkVersion',
+                  'minSdkVersion 22'
+              )
+
+              with open(app, 'w') as f:
+                  f.write(content)
+
+          print("Kotlin version updated to 2.2.0")
           PY
 
       - name: Get Dependencies
@@ -107,6 +113,7 @@ jobs:
                   r"(?m)^\s*apply plugin:\s*['\"]com\.android\.library['\"]\s*$",
                   content
               )
+
               kotlin = re.search(
                   r"(?m)^\s*apply plugin:\s*['\"]kotlin-android['\"]\s*$",
                   content
@@ -130,7 +137,7 @@ jobs:
               print("Patched:", path)
           PY
 
-      - name: Build Release APK
+      - name: Build APK
         run: flutter build apk --release
 
       - name: Upload APK
