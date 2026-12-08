@@ -40,53 +40,61 @@ jobs:
           import os
           import re
 
-          settings = 'android/settings.gradle'
+          settings = next(
+              (p for p in [
+                  'android/settings.gradle',
+                  'android/settings.gradle.kts'
+              ] if os.path.exists(p)),
+              None
+          )
 
-          with open(settings, 'r') as f:
+          if not settings:
+              raise SystemExit("Android settings file not found")
+
+          with open(settings) as f:
               content = f.read()
 
+          pattern = r'(id\s*\(?\s*["\']org\.jetbrains\.kotlin\.android["\']\s*\)?\s+version\s*["\'])[^"\']+(["\'])'
+
           content, count = re.subn(
-              r'id\s+["\']org\.jetbrains\.kotlin\.android["\']\s+version\s+["\'][^"\']+["\']',
-              'id "org.jetbrains.kotlin.android" version "2.2.0"',
+              pattern,
+              r'\g<1>2.2.0\2',
               content
           )
 
           if count == 0:
-              raise SystemExit("Kotlin plugin declaration not found")
+              raise SystemExit("Kotlin plugin version declaration not found")
 
           with open(settings, 'w') as f:
               f.write(content)
 
-          gradle = 'android/build.gradle'
+          app = next(
+              (p for p in [
+                  'android/app/build.gradle',
+                  'android/app/build.gradle.kts'
+              ] if os.path.exists(p)),
+              None
+          )
 
-          if os.path.exists(gradle):
-              with open(gradle, 'r') as f:
-                  content = f.read()
+          if not app:
+              raise SystemExit("Android app Gradle file not found")
 
-              content = re.sub(
-                  r"ext\.kotlin_version\s*=\s*['\"][^'\"]+['\"]",
-                  "ext.kotlin_version = '2.2.0'",
-                  content
-              )
+          with open(app) as f:
+              content = f.read()
 
-              with open(gradle, 'w') as f:
-                  f.write(content)
+          content = content.replace(
+              'minSdkVersion flutter.minSdkVersion',
+              'minSdkVersion 22'
+          )
+          content = content.replace(
+              'minSdk = flutter.minSdkVersion',
+              'minSdk = 22'
+          )
 
-          app = 'android/app/build.gradle'
+          with open(app, 'w') as f:
+              f.write(content)
 
-          if os.path.exists(app):
-              with open(app, 'r') as f:
-                  content = f.read()
-
-              content = content.replace(
-                  'minSdkVersion flutter.minSdkVersion',
-                  'minSdkVersion 22'
-              )
-
-              with open(app, 'w') as f:
-                  f.write(content)
-
-          print("Kotlin version updated to 2.2.0")
+          print("Android configuration updated successfully")
           PY
 
       - name: Get Dependencies
@@ -104,7 +112,7 @@ jobs:
           )
 
           for path in files:
-              with open(path, 'r') as f:
+              with open(path) as f:
                   content = f.read()
 
               content = content.replace('jcenter()', 'mavenCentral()')
@@ -113,23 +121,22 @@ jobs:
                   r"(?m)^\s*apply plugin:\s*['\"]com\.android\.library['\"]\s*$",
                   content
               )
-
               kotlin = re.search(
                   r"(?m)^\s*apply plugin:\s*['\"]kotlin-android['\"]\s*$",
                   content
               )
 
               if android and kotlin and kotlin.start() < android.start():
-                  android_line = android.group(0).strip()
-                  kotlin_line = kotlin.group(0).strip()
-
                   content = re.sub(
                       r"(?m)^\s*apply plugin:\s*['\"](?:com\.android\.library|kotlin-android)['\"]\s*\n?",
                       "",
                       content
                   )
-
-                  content = android_line + "\n" + kotlin_line + "\n" + content
+                  content = (
+                      android.group(0).strip() + "\n" +
+                      kotlin.group(0).strip() + "\n" +
+                      content
+                  )
 
               with open(path, 'w') as f:
                   f.write(content)
@@ -137,7 +144,7 @@ jobs:
               print("Patched:", path)
           PY
 
-      - name: Build APK
+      - name: Build Release APK
         run: flutter build apk --release
 
       - name: Upload APK
